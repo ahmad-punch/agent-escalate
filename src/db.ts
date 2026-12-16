@@ -52,6 +52,8 @@ const MIGRATIONS: readonly string[] = [
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
     project TEXT NOT NULL,
+    -- The checkout the agent runs in, which is not the project when that is a worktree.
+    directory TEXT NOT NULL,
     config_path TEXT NOT NULL,
     session_id TEXT,
     status TEXT NOT NULL CHECK (status IN ('running', 'waiting', 'done', 'stopped', 'failed')),

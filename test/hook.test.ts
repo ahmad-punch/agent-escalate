@@ -139,7 +139,7 @@ describe("hook-pre-tool-use", () => {
   it("records the loop run from the environment", async () => {
     const { make, db } = sharedContext();
     db.exec(
-      "INSERT INTO loop_runs (id, name, project, config_path, status, started_at, updated_at) VALUES (7, 'n', '/work/app', 'c', 'running', 'x', 'x')",
+      "INSERT INTO loop_runs (id, name, project, directory, config_path, status, started_at, updated_at) VALUES (7, 'n', '/work/app', '/work/app', 'c', 'running', 'x', 'x')",
     );
     await runHook(make, hookInput("Bash", push), { AGENT_ESCALATE_LOOP_RUN: "7" });
     expect(listEscalations(db)[0]?.loopRunId).toBe(7);

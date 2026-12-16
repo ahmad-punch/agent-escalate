@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -261,8 +262,8 @@ describe("stopping and resuming", () => {
     const h = loopHarness();
     const config = h.writeConfig("ok", { until: "true" });
     h.db.exec(
-      `INSERT INTO loop_runs (name, project, config_path, session_id, status, iteration, started_at, updated_at)
-       VALUES ('fake', '${h.project}', '${config}', 'sess-x', 'running', 1, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+      `INSERT INTO loop_runs (name, project, directory, config_path, session_id, status, iteration, started_at, updated_at)
+       VALUES ('fake', '${h.project}', '${h.project}', '${config}', 'sess-x', 'running', 1, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
     );
     expect(await main(["loop", "resume", "1"], h.context())).toBe(0);
     expect(h.lines("runs.log")[0]).toMatch(/^resume sess-x /);
@@ -285,6 +286,24 @@ describe("stopping and resuming", () => {
     expect(await main(["loop", "resume", "1"], context)).toBe(2);
     expect(context.errors.join("\n")).toContain("already done");
     expect(await main(["loop", "resume", "9"], h.context())).toBe(2);
+  });
+});
+
+describe("worktrees", () => {
+  it("runs the agent in the worktree it was started from, sharing the main checkout's queue", async () => {
+    const h = loopHarness();
+    const git = (...args: string[]) =>
+      execFileSync("git", ["-C", h.project, "-c", "user.name=t", "-c", "user.email=t@t", ...args], {
+        stdio: "ignore",
+      });
+    git("init");
+    git("commit", "--allow-empty", "-m", "first");
+    const worktree = join(h.root, "wt");
+    git("worktree", "add", worktree);
+    const config = h.writeConfig("ok", { until: "pwd -P > where.txt" });
+    expect(await main(["loop", "start", config], h.context({ cwd: worktree }))).toBe(0);
+    expect(readFileSync(join(worktree, "where.txt"), "utf8").trim()).toBe(worktree);
+    expect(getRun(h.db, 1)).toMatchObject({ project: h.project, directory: worktree });
   });
 });
 
@@ -312,8 +331,8 @@ describe("only one process drives a run", () => {
     const h = loopHarness();
     const config = h.writeConfig("ok", { until: "true" });
     h.db.exec(
-      `INSERT INTO loop_runs (name, project, config_path, status, started_at, updated_at)
-       VALUES ('fake', '${h.project}', '${config}', 'waiting', 'x', 'x')`,
+      `INSERT INTO loop_runs (name, project, directory, config_path, status, started_at, updated_at)
+       VALUES ('fake', '${h.project}', '${h.project}', '${config}', 'waiting', 'x', 'x')`,
     );
     const { acquireLock, lockDirFor } = await import("../src/loop/lock.js");
     const dir = lockDirFor(h.env);

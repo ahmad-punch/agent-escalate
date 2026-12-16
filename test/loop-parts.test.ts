@@ -42,10 +42,12 @@ describe("loop config", () => {
     });
   });
 
-  it("accepts a custom agent with extra arguments", () => {
+  it("still requires the guard when claude is given extra arguments", () => {
     const agent = ["claude", "-p", "{prompt}", "--session-id", "{session}", "--model", "opus"];
     const resume = ["claude", "-p", "{prompt}", "--resume", "{session}", "--model", "opus"];
-    expect(load({ ...base, agent, resume })).toMatchObject({ agent, resume, customAgent: true });
+    expect(load({ ...base, agent, resume })).toMatchObject({ agent, resume, customAgent: false });
+    const other = (list: string[]) => ["my-agent", ...list.slice(1)];
+    expect(load({ ...base, agent: other(agent), resume: other(resume) }).customAgent).toBe(true);
   });
 
   it("fills placeholders without a shell and without re-reading the prompt", () => {

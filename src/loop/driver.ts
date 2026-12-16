@@ -185,7 +185,7 @@ class Driver {
     const started = Date.now();
     const result = await runAgent({
       argv: fillArgv(template, { prompt, session }),
-      cwd: this.run.project,
+      cwd: this.run.directory,
       env: { ...this.o.env, AGENT_ESCALATE_LOOP_RUN: String(this.o.runId) },
       timeoutMs: Math.min(cap, budget),
       pollMs: this.o.config.pollSeconds * 1000,
@@ -242,7 +242,7 @@ class Driver {
     const started = Date.now();
     const result = await runAgent({
       argv: ["sh", "-c", until],
-      cwd: this.run.project,
+      cwd: this.run.directory,
       env: { ...this.o.env, AGENT_ESCALATE_LOOP_RUN: String(this.o.runId) },
       timeoutMs: Math.max(1, Math.min(this.o.config.iterationTimeoutMinutes * MINUTE_MS, budget)),
       pollMs: this.o.config.pollSeconds * 1000,

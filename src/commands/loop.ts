@@ -9,7 +9,7 @@ import { acquireLock, lockDirFor, lockHolder } from "../loop/lock.js";
 import { createRun, finishRun, getRun, listRuns } from "../loop/store.js";
 import { notify } from "../notify.js";
 import { loadPolicy } from "../policy/config.js";
-import { projectFor } from "../project.js";
+import { checkoutFor, projectFor } from "../project.js";
 import type { LoopRun } from "../types.js";
 import { requirePerson } from "./person.js";
 
@@ -52,9 +52,14 @@ async function startLoop(args: string[], context: CommandContext): Promise<numbe
   const configPath = resolve(context.cwd, path);
   const config = loadLoopConfig(configPath);
   const project = projectFor(context.cwd);
-  requireGuard(context, project, config, values["no-guard"] === true);
-  const run = createRun(context.db(), { name: config.name, project, configPath }, context.now());
-  context.out(`Started run ${run.id} (${safeText(config.name)}) in ${safeText(project)}.`);
+  const directory = checkoutFor(context.cwd);
+  requireGuard(context, directory, config, values["no-guard"] === true);
+  const run = createRun(
+    context.db(),
+    { name: config.name, project, directory, configPath },
+    context.now(),
+  );
+  context.out(`Started run ${run.id} (${safeText(config.name)}) in ${safeText(directory)}.`);
   return execute(context, run, config);
 }
 
@@ -69,7 +74,7 @@ async function resumeLoop(args: string[], context: CommandContext): Promise<numb
     const run = getRun(context.db(), id) as LoopRun;
     refuseIfFinished(run);
     const config = loadLoopConfig(run.configPath);
-    requireGuard(context, run.project, config, values["no-guard"] === true);
+    requireGuard(context, run.directory, config, values["no-guard"] === true);
     context.out(`Resuming run ${id} (${safeText(run.name)}), which was ${run.status}.`);
     return await execute(context, run, config, lock);
   } finally {
@@ -87,20 +92,20 @@ function refuseIfFinished(run: LoopRun): void {
 
 function requireGuard(
   context: CommandContext,
-  project: string,
+  directory: string,
   config: LoopConfig,
   noGuard: boolean,
 ): void {
-  if (hasGuardHook(project, context.env)) return;
+  if (hasGuardHook(directory, context.env)) return;
   if (noGuard || config.customAgent) {
     context.err(
-      `warning: the approval hook is not installed for ${project}, so guarded commands in this loop will not wait for a person. ` +
+      `warning: the approval hook is not installed for ${directory}, so guarded commands in this loop will not wait for a person. ` +
         "Run `agent-escalate install` to guard them.",
     );
     return;
   }
   throw new Error(
-    `The approval hook is not installed for ${project}, so the agent could run guarded commands (git push, rm -rf, deploys) without a person's approval. ` +
+    `The approval hook is not installed for ${directory}, so the agent could run guarded commands (git push, rm -rf, deploys) without a person's approval. ` +
       "Run `agent-escalate install` first, or pass --no-guard to run anyway.",
   );
 }
@@ -117,7 +122,7 @@ async function execute(
   process.on("SIGINT", abort);
   process.on("SIGTERM", abort);
   try {
-    const notifier = loadPolicy(run.project).notify;
+    const notifier = loadPolicy(run.directory).notify;
     const outcome = await drive({
       db: context.db(),
       runId: run.id,
@@ -128,7 +133,7 @@ async function execute(
       notify: (item) =>
         notify(notifier, item, {
           env: context.env,
-          cwd: run.project,
+          cwd: run.directory,
           write: (text) => context.out(text.replace(/\n$/, "")),
         }),
       signal: controller.signal,

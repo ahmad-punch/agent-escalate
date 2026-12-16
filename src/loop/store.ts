@@ -5,6 +5,7 @@ interface LoopRow {
   id: number;
   name: string;
   project: string;
+  directory: string;
   config_path: string;
   session_id: string | null;
   status: LoopStatus;
@@ -19,6 +20,7 @@ function toRun(row: LoopRow): LoopRun {
     id: row.id,
     name: row.name,
     project: row.project,
+    directory: row.directory,
     configPath: row.config_path,
     sessionId: row.session_id,
     status: row.status,
@@ -31,15 +33,22 @@ function toRun(row: LoopRow): LoopRun {
 
 export function createRun(
   db: Db,
-  input: { name: string; project: string; configPath: string },
+  input: { name: string; project: string; directory: string; configPath: string },
   now: Date,
 ): LoopRun {
   const { lastInsertRowid } = db
     .prepare(
-      `INSERT INTO loop_runs (name, project, config_path, status, started_at, updated_at)
-       VALUES (?, ?, ?, 'running', ?, ?)`,
+      `INSERT INTO loop_runs (name, project, directory, config_path, status, started_at, updated_at)
+       VALUES (?, ?, ?, ?, 'running', ?, ?)`,
     )
-    .run(input.name, input.project, input.configPath, now.toISOString(), now.toISOString());
+    .run(
+      input.name,
+      input.project,
+      input.directory,
+      input.configPath,
+      now.toISOString(),
+      now.toISOString(),
+    );
   return getRun(db, Number(lastInsertRowid)) as LoopRun;
 }
 

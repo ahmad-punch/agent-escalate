@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { basename } from "node:path";
 import { z } from "zod";
 import { describeIssues } from "../policy/config.js";
 
@@ -63,7 +64,7 @@ export interface LoopConfig {
   pollSeconds: number;
   agent: string[];
   resume: string[];
-  /** True when the config names its own agent, which may not run the approval hook. */
+  /** True when the agent is not Claude Code, so it would not run the approval hook anyway. */
   customAgent: boolean;
 }
 
@@ -112,7 +113,7 @@ export function loadLoopConfig(path: string): LoopConfig {
     until: until ?? null,
     agent: agent ?? [...DEFAULT_AGENT],
     resume: resume ?? [...DEFAULT_RESUME],
-    customAgent: agent !== undefined,
+    customAgent: agent !== undefined && basename(agent[0] as string) !== "claude",
   };
 }
 

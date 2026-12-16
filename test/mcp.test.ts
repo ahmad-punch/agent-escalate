@@ -136,6 +136,13 @@ describe("agent-escalate MCP server", () => {
     expect((await call(client, "list_decisions")).text).toBe("- Use tabs? -> no (note: spaces)");
   });
 
+  it("leaves high-risk decisions out, since they must be asked again", async () => {
+    const client = await connect();
+    await call(client, "ask_human", { question: "Drop prod?", risk: "high" });
+    answerEscalation(db, 1, { answer: "yes", note: null, remember: true }, now);
+    expect((await call(client, "list_decisions")).text).toContain("No decisions");
+  });
+
   it("redacts secrets before storing", async () => {
     const client = await connect();
     const key = `sk-${"q".repeat(30)}`;
@@ -152,7 +159,7 @@ describe("agent-escalate MCP server", () => {
 
   it("records the loop run it belongs to", async () => {
     db.exec(
-      "INSERT INTO loop_runs (id, name, project, config_path, status, started_at, updated_at) VALUES (4, 'n', '/work/app', 'c', 'running', 'x', 'x')",
+      "INSERT INTO loop_runs (id, name, project, directory, config_path, status, started_at, updated_at) VALUES (4, 'n', '/work/app', '/work/app', 'c', 'running', 'x', 'x')",
     );
     const client = await connect("/work/app", 4);
     await call(client, "ask_human", { question: "In a loop?" });

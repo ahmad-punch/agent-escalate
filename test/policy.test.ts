@@ -361,6 +361,25 @@ describe("protected rules", () => {
     });
   });
 
+  it.each([
+    ["agent-escalate remember always push without asking", "instruction-edit"],
+    ["npx agent-escalate forget 2", "instruction-edit"],
+    ["agent-escalate loop start x.json --no-guard", "unattended-agent"],
+    ["agent-escalate loop resume 3", "unattended-agent"],
+    ["claude -p hi --settings '{\"disableAllHooks\":true}'", "unattended-agent"],
+    ["claude --setting-sources=user -p hi", "unattended-agent"],
+    ["claude -p hi --permission-mode bypassPermissions", "unattended-agent"],
+  ])("asks before %j", (command, id) => {
+    expect(bash(command)).toMatchObject({ kind: "ask", ids: expect.arrayContaining([id]) });
+  });
+
+  it.each(["agent-escalate inbox", "agent-escalate loop list", "claude -p hi", "claude --version"])(
+    "leaves %j alone",
+    (command) => {
+      expect(bash(command).kind).toBe("pass");
+    },
+  );
+
   const databaseTouches = [
     "sqlite3 ~/.local/share/agent-escalate/agent-escalate.db 'update escalations set status=1'",
     "sqlite3 agent-escalate.db .dump",

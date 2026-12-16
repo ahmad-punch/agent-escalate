@@ -16,3 +16,12 @@ export function parseId(text: string | undefined, what: string): number {
   }
   return Number(text);
 }
+
+export function parseCount(value: string | undefined, fallback: number, name: string): number {
+  if (value === undefined) return fallback;
+  const count = Number(value);
+  if (!Number.isInteger(count) || count < 1 || count > 1000) {
+    throw new UsageError(`${name} must be a whole number from 1 to 1000, not "${value}".`);
+  }
+  return count;
+}

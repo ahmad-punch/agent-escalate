@@ -1,8 +1,8 @@
-import { execFileSync } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { parseFlags } from "../cli-args.js";
 import { type Command, type CommandContext, type CommandMap, UsageError } from "../command.js";
-import { parseOptions } from "../memory/args.js";
+import { checkoutFor } from "../project.js";
 import { type JsonObject, readJsonObject, toJsonText, writeFileAtomic } from "./files.js";
 import { addHooks, removeHooks } from "./hooks.js";
 import { type Invocation, resolveInvocation, shellCommand } from "./invocation.js";
@@ -21,7 +21,7 @@ const install: Command = {
   summary: "Add the session hooks and the MCP server to Claude Code settings",
   usage: INSTALL_USAGE,
   run(args, context) {
-    const { values, positionals } = parseOptions(args, {
+    const { values, positionals } = parseFlags(args, {
       user: { type: "boolean" },
       "dry-run": { type: "boolean" },
     });
@@ -30,7 +30,7 @@ const install: Command = {
     const dryRun = values["dry-run"] === true;
     const settingsPath = values.user
       ? join(claudeConfigDir(context.env), "settings.json")
-      : join(projectRoot(context.cwd), ".claude", "settings.json");
+      : join(checkoutFor(context.cwd), ".claude", "settings.json");
     const settings = readJsonObject(settingsPath);
     const targets: Target[] = [planSettings(settingsPath, settings, invocation)];
     const notes: string[] = [];
@@ -40,7 +40,7 @@ const install: Command = {
         `  claude mcp add --scope user ${SERVER_NAME} -- ${shellCommand(invocation, "mcp")}`,
       );
     } else {
-      const mcpPath = join(projectRoot(context.cwd), ".mcp.json");
+      const mcpPath = join(checkoutFor(context.cwd), ".mcp.json");
       const plan = planMcp(mcpPath, invocation);
       targets.push(plan.target);
       if (plan.conflict) {
@@ -57,9 +57,9 @@ const uninstall: Command = {
   summary: "Remove only the hooks and MCP server that install added",
   usage: UNINSTALL_USAGE,
   run(args, context) {
-    const { values, positionals } = parseOptions(args, { user: { type: "boolean" } });
+    const { values, positionals } = parseFlags(args, { user: { type: "boolean" } });
     rejectPositionals(positionals);
-    const root = projectRoot(context.cwd);
+    const root = checkoutFor(context.cwd);
     const settingsPath = values.user
       ? join(claudeConfigDir(context.env), "settings.json")
       : join(root, ".claude", "settings.json");
@@ -132,16 +132,4 @@ function rejectPositionals(positionals: string[]): void {
 
 function claudeConfigDir(env: NodeJS.ProcessEnv): string {
   return env.CLAUDE_CONFIG_DIR || join(env.HOME || homedir(), ".claude");
-}
-
-/** Settings live at the top of a checkout even when the command runs in a subdirectory. */
-function projectRoot(cwd: string): string {
-  try {
-    return execFileSync("git", ["-C", cwd, "rev-parse", "--show-toplevel"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-  } catch {
-    return cwd;
-  }
 }

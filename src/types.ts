@@ -57,6 +57,8 @@ export interface LoopRun {
   id: number;
   name: string;
   project: string;
+  /** The checkout the agent runs in; differs from the project inside a worktree. */
+  directory: string;
   configPath: string;
   sessionId: string | null;
   status: LoopStatus;

@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
+import { parseCount, parseFlags } from "../cli-args.js";
 import { type Command, type CommandContext, type CommandMap, UsageError } from "../command.js";
 import { installCommands } from "../install/commands.js";
-import { parseCount, parseOptions } from "../memory/args.js";
 import { buildBrief } from "../memory/brief.js";
 import { addInstruction, listInstructions, retireInstruction } from "../memory/instructions.js";
 import { searchMessages, toFtsQuery } from "../memory/search.js";
@@ -21,7 +21,7 @@ const sync: Command = {
   summary: "Record Claude Code transcripts into the searchable memory",
   usage: "agent-escalate sync [--project <dir>] [--transcripts <dir>]",
   async run(args, context) {
-    const { values, positionals } = parseOptions(args, {
+    const { values, positionals } = parseFlags(args, {
       project: { type: "string" },
       transcripts: { type: "string" },
     });
@@ -44,7 +44,7 @@ const search: Command = {
   run(args, context) {
     // No search flag is short, so "-word" is a word to find, not a mistyped option.
     const dashed = args.filter((arg) => /^-[^-]/.test(arg));
-    const { values, positionals } = parseOptions(
+    const { values, positionals } = parseFlags(
       args.filter((arg) => !dashed.includes(arg)),
       { all: { type: "boolean" }, limit: { type: "string" } },
     );
@@ -70,7 +70,7 @@ const remember: Command = {
   summary: "Save a standing instruction for future sessions",
   usage: "agent-escalate remember <text> [--global]",
   run(args, context) {
-    const { values, positionals } = parseOptions(args, { global: { type: "boolean" } });
+    const { values, positionals } = parseFlags(args, { global: { type: "boolean" } });
     if (positionals.length === 0) throw new UsageError("Say what to remember.");
     const project = values.global ? null : projectFor(context.cwd);
     const { instruction, created } = addInstruction(
@@ -92,7 +92,7 @@ const instructions: Command = {
   summary: "List standing instructions that apply here",
   usage: "agent-escalate instructions",
   run(args, context) {
-    const { positionals } = parseOptions(args, {});
+    const { positionals } = parseFlags(args, {});
     rejectPositionals(positionals);
     const items = listInstructions(context.db(), projectFor(context.cwd));
     if (items.length === 0) {
@@ -111,7 +111,7 @@ const forget: Command = {
   summary: "Retire a standing instruction by id",
   usage: "agent-escalate forget <id>",
   run(args, context) {
-    const { positionals } = parseOptions(args, {});
+    const { positionals } = parseFlags(args, {});
     const id = Number(positionals[0]);
     if (positionals.length !== 1 || !Number.isInteger(id) || id < 1) {
       throw new UsageError(
@@ -131,7 +131,7 @@ const brief: Command = {
   summary: "Print what an agent should know when a session starts",
   usage: "agent-escalate brief",
   run(args, context) {
-    const { positionals } = parseOptions(args, {});
+    const { positionals } = parseFlags(args, {});
     rejectPositionals(positionals);
     const text = buildBrief(context.db(), { project: projectFor(context.cwd) });
     context.out(text === "" ? "Nothing to brief yet." : text);

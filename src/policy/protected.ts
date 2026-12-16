@@ -30,10 +30,17 @@ export const PROTECTED_IDS = [
   "policy-edit",
   "hook-settings-edit",
   "script-self-answer",
+  "instruction-edit",
+  "unattended-agent",
 ] as const;
 
 /** Commands that only a person may run. */
 const PERSON_ONLY = new Set(["answer", "cancel", "retire", "uninstall"]);
+/** Text that every later session is told to follow, so an agent must not plant its own. */
+const INSTRUCTION_VERBS = new Set(["remember", "forget"]);
+/** Ways to start Claude Code without the hooks in the project settings, or without asking. */
+const UNGUARDED_FLAGS =
+  /^--(?:settings|setting-sources|bare|dangerously-skip-permissions|allow-dangerously-skip-permissions)(?:=|$)/;
 const FILE_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const DOC_EXTENSIONS = /\.(?:md|mdx|txt|rst|adoc)$/i;
 const READ_ONLY_PROGRAMS = new Set([
@@ -93,8 +100,19 @@ export function protectedFindings(
 
 function commandFindings(invocations: Invocation[], cwd: string, dbPath: string): Finding[] {
   const findings: Finding[] = [];
-  if (invocations.some((item) => runsPersonOnlyCommand(item.words, cwd))) {
+  const ownCommands = invocations.flatMap((item) => ownCommandsIn(item.words, cwd));
+  if (ownCommands.some(isPersonOnly)) {
     findings.push({ id: "self-answer", action: "deny", reason: DENY_ANSWER, risk: "high" });
+  }
+  if (ownCommands.some(([verb]) => INSTRUCTION_VERBS.has(verb))) {
+    findings.push(
+      askFinding("instruction-edit", "Changes the instructions every future session must follow."),
+    );
+  }
+  if (ownCommands.some(startsLoop) || invocations.some(startsUnguardedClaude)) {
+    findings.push(
+      askFinding("unattended-agent", "Starts another agent that may run without this guard."),
+    );
   }
   const touched = invocations.flatMap((item) => [...item.words, ...item.redirects]);
   if (touched.some((word) => namesDatabase(word, dbPath))) {
@@ -123,17 +141,34 @@ function askFinding(id: string, reason: string): Finding {
   return { id, action: "ask", reason, risk: "high" };
 }
 
-function runsPersonOnlyCommand(words: string[], cwd: string): boolean {
+type OwnCommand = [verb: string, subcommand: string | undefined];
+
+/** Every agent-escalate command named in the words, as its verb and the word after it. */
+function ownCommandsIn(words: string[], cwd: string): OwnCommand[] {
   const here = process.argv[1] ? safeRealpath(process.argv[1]) : null;
-  for (let i = 0; i < words.length; i++) {
-    const word = words[i] as string;
-    if (!isCliWord(word) && !(here !== null && safeRealpath(resolve(cwd, word)) === here)) continue;
-    const verb = words.slice(i + 1).find((next) => !next.startsWith("-"));
-    if (verb === undefined) continue;
-    if (PERSON_ONLY.has(verb)) return true;
-    if (verb === "loop" && words[words.indexOf(verb, i + 1) + 1] === "stop") return true;
-  }
-  return false;
+  const found: OwnCommand[] = [];
+  words.forEach((word, i) => {
+    if (!isCliWord(word) && !(here !== null && safeRealpath(resolve(cwd, word)) === here)) return;
+    const [verb, subcommand] = words.slice(i + 1).filter((next) => !next.startsWith("-"));
+    if (verb !== undefined) found.push([verb, subcommand]);
+  });
+  return found;
+}
+
+function isPersonOnly([verb, subcommand]: OwnCommand): boolean {
+  return PERSON_ONLY.has(verb) || (verb === "loop" && subcommand === "stop");
+}
+
+function startsLoop([verb, subcommand]: OwnCommand): boolean {
+  return verb === "loop" && (subcommand === "start" || subcommand === "resume");
+}
+
+function startsUnguardedClaude(item: Invocation): boolean {
+  return (
+    item.program === "claude" &&
+    (item.words.some((word) => UNGUARDED_FLAGS.test(word)) ||
+      item.words.includes("bypassPermissions"))
+  );
 }
 
 /** The program by name, or the CLI file run directly, with or without a version suffix. */

@@ -155,8 +155,8 @@ describe("answers", () => {
   });
 
   it("delivers each answer to its loop once, leaving approvals unspent", () => {
-    db.exec(`INSERT INTO loop_runs (id, name, project, config_path, status, started_at, updated_at)
-             VALUES (7, 'n', '/app', 'c', 'running', 't', 't')`);
+    db.exec(`INSERT INTO loop_runs (id, name, project, directory, config_path, status, started_at, updated_at)
+             VALUES (7, 'n', '/app', '/app', 'c', 'running', 't', 't')`);
     askQuestion(db, question({ loopRunId: 7 }), now);
     requestAction(db, push({ loopRunId: 7 }), now);
     answer(1, "sqlite");

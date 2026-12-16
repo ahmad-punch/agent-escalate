@@ -106,10 +106,10 @@ export function createMcpServer(deps: McpDeps): McpServer {
     "list_decisions",
     {
       description:
-        "List the decisions a person has already made for this project, so you can follow them instead of asking again.",
+        "List the decisions a person has already made for this project, so you can follow them instead of asking again. High-risk ones are left out: ask those every time.",
     },
     () => {
-      const decisions = listDecisions(deps.db, deps.project);
+      const decisions = listDecisions(deps.db, deps.project).filter((item) => item.risk !== "high");
       if (decisions.length === 0) return text("No decisions have been recorded for this project.");
       return text(
         decisions

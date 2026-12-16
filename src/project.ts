@@ -17,6 +17,18 @@ export function projectFor(cwd: string): string {
   return project;
 }
 
+/** The top of the checkout holding `cwd`, which for a worktree is the worktree itself. */
+export function checkoutFor(cwd: string): string {
+  try {
+    return execFileSync("git", ["-C", cwd, "rev-parse", "--show-toplevel"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return cwd;
+  }
+}
+
 function gitRoot(cwd: string): string | null {
   try {
     const common = execFileSync(
