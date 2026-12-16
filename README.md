@@ -4,7 +4,7 @@ Memory and a human decision queue for coding agents. Let an agent run in a loop,
 
 [![CI](https://github.com/ahmad-punch/agent-escalate/actions/workflows/ci.yml/badge.svg)](https://github.com/ahmad-punch/agent-escalate/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Node 22.13+](https://img.shields.io/badge/node-%3E%3D22.13-brightgreen.svg)
+![Node 24+](https://img.shields.io/badge/node-%3E%3D24-brightgreen.svg)
 
 ```console
 $ agent-escalate inbox
@@ -34,11 +34,15 @@ agent-escalate keeps one local SQLite file with every session, every standing in
 
 ## Install
 
-Needs Node 22.13 or later.
+Needs Node 24 or later and [pnpm](https://pnpm.io). There is no npm release yet, so install from a clone:
 
 ```bash
-npm install -g github:ahmad-punch/agent-escalate
+git clone https://github.com/ahmad-punch/agent-escalate.git ~/agent-escalate
+cd ~/agent-escalate && pnpm install      # also builds it
+alias agent-escalate="node ~/agent-escalate/dist/cli.js"
 ```
+
+Add the alias to your shell profile to keep it. The hooks do not depend on it: `install` writes the full path.
 
 Then, in a project where you use Claude Code:
 

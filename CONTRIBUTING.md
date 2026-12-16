@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping. Setup takes a minute with Node 22.13+ and pnpm:
+Thanks for helping. Setup takes a minute with Node 24+ and pnpm:
 
 ```bash
 pnpm install

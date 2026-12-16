@@ -8,4 +8,4 @@
 
 **Waiting ends the agent's turn.** A tool that blocks until you reply would hold a session open for hours and lose the request if the process died. Instead the request is a row, the agent stops, and the loop resumes the same session later. That is why a loop survives a restart.
 
-**One SQLite file through `node:sqlite`.** No server and no native module to compile, at the price of needing Node 22.13. Hooks, the MCP server and loops all write at once, so the database uses WAL mode and short transactions.
+**One SQLite file through `node:sqlite`.** No server and no native module to compile, at the price of needing Node 24, because some Node 22 releases ship SQLite without full-text search. Hooks, the MCP server and loops all write at once, so the database uses WAL mode and short transactions.
