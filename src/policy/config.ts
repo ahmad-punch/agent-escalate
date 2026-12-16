@@ -154,7 +154,12 @@ function invalidFlagCombination(rule: Rule): string | null {
   return null;
 }
 
-function describeIssues(source: string, issues: z.core.$ZodIssue[]): string {
+export function describeIssues(
+  source: string,
+  issues: z.core.$ZodIssue[],
+  fixes: Readonly<Record<string, string>> = FIXES,
+  keysHint = "allowed keys are rules, disable and notify (rules take id, tool, match, unless, flags, scope, reason, risk)",
+): string {
   const lines = issues.map((issue) => {
     const where =
       issue.path
@@ -167,8 +172,8 @@ function describeIssues(source: string, issues: z.core.$ZodIssue[]): string {
       | undefined;
     const fix =
       issue.code === "unrecognized_keys"
-        ? "Remove it or fix the spelling; allowed keys are rules, disable and notify (rules take id, tool, match, unless, flags, scope, reason, risk)."
-        : (key && FIXES[key]) || "Check the value.";
+        ? `Remove it or fix the spelling; ${keysHint}.`
+        : (key && fixes[key]) || "Check the value.";
     return `  ${where}: ${issue.message}. Fix: ${fix}`;
   });
   return `${source} is invalid:\n${lines.join("\n")}`;
