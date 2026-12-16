@@ -31,3 +31,27 @@ export function testContext(
     errors,
   };
 }
+
+/** A context whose database survives across commands, as it does on disk. */
+export function sharedContext(overrides: Parameters<typeof testContext>[0] = {}) {
+  const db = openDb(":memory:");
+  const make = (more: Parameters<typeof testContext>[0] = {}) =>
+    testContext({ db: () => db, ...overrides, ...more });
+  return { db, make };
+}
+
+/** The JSON a Claude Code PreToolUse hook receives. */
+export function hookInput(
+  tool_name: string,
+  tool_input: Record<string, unknown>,
+  extra: Record<string, unknown> = {},
+): string {
+  return JSON.stringify({
+    hook_event_name: "PreToolUse",
+    session_id: "sess-1",
+    cwd: "/work/app",
+    tool_name,
+    tool_input,
+    ...extra,
+  });
+}
