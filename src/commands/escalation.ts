@@ -2,7 +2,6 @@ import { createInterface } from "node:readline/promises";
 import { parseFlags, parseId } from "../cli-args.js";
 import { type Command, type CommandContext, type CommandMap, UsageError } from "../command.js";
 import { ageOf, renderDetail, renderRequest, safeText } from "../inbox.js";
-import { serveMcp } from "../mcp.js";
 import { loopRunFrom, runPreToolUseHook } from "../policy/hook.js";
 import { projectFor } from "../project.js";
 import {
@@ -17,43 +16,13 @@ import {
 import { redact } from "../redact.js";
 import type { Escalation, Risk } from "../types.js";
 import { loopCommands } from "./loop.js";
+import { requirePerson } from "./person.js";
 
 /** Asks the person something at the keyboard and returns what they typed. */
 export type Prompt = (question: string) => Promise<string>;
 
-/** Environment variables that only an agent session sets. */
-const AGENT_MARKERS = [
-  "CLAUDECODE",
-  "CLAUDE_CODE_ENTRYPOINT",
-  "CLAUDE_PROJECT_DIR",
-  "AGENT_ESCALATE_LOOP_RUN",
-  "CODEX_SANDBOX",
-  "GEMINI_CLI",
-  "CURSOR_AGENT",
-  "OPENCODE",
-];
-
 const RISKS: readonly Risk[] = ["low", "medium", "high"];
 const EXIT_WAITING = 3;
-
-/**
- * Refuses unless a person is at a terminal outside any agent session. This stops an
- * agent that runs the command by accident; the PreToolUse hook is what stops one that
- * tries on purpose.
- */
-export function requirePerson(context: CommandContext, command: string): void {
-  const marker = AGENT_MARKERS.find((name) => context.env[name]);
-  if (marker) {
-    throw new Error(
-      `\`agent-escalate ${command}\` is for a person, and this looks like an agent session (${marker} is set). Run it in your own terminal.`,
-    );
-  }
-  if (!context.isInteractive) {
-    throw new Error(
-      `\`agent-escalate ${command}\` needs a person at a terminal, and this is not one. Run it in your own terminal.`,
-    );
-  }
-}
 
 const readLinePrompt: Prompt = async (question) => {
   const lines = createInterface({ input: process.stdin, output: process.stdout });
@@ -316,7 +285,8 @@ const mcpCommand: Command = {
   summary: "Run the MCP server that lets an agent ask for decisions",
   usage:
     "agent-escalate mcp   (stdio; register it with `claude mcp add agent-escalate -- agent-escalate mcp`)",
-  run: (_args, context) => serveMcp(context),
+  // Loaded on demand so the hook, which runs before every tool call, stays quick to start.
+  run: async (_args, context) => (await import("../mcp.js")).serveMcp(context),
 };
 
 export const escalationCommands: CommandMap = makeEscalationCommands(readLinePrompt);
