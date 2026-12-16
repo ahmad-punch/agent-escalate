@@ -1,0 +1,29 @@
+{
+  "name": "fix-types",
+  "prompt": "Fix the next type error, then commit. Use ask_human if a fix changes behaviour.",
+  "until": "pnpm typecheck",
+  "maxIterations": 20,
+  "maxMinutes": 120,
+  "agent": [
+    "claude",
+    "-p",
+    "{prompt}",
+    "--session-id",
+    "{session}",
+    "--permission-mode",
+    "acceptEdits",
+    "--allowedTools",
+    "Bash(pnpm:*),Bash(git:*),mcp__agent-escalate"
+  ],
+  "resume": [
+    "claude",
+    "-p",
+    "{prompt}",
+    "--resume",
+    "{session}",
+    "--permission-mode",
+    "acceptEdits",
+    "--allowedTools",
+    "Bash(pnpm:*),Bash(git:*),mcp__agent-escalate"
+  ]
+}
