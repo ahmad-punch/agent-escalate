@@ -35,7 +35,8 @@ const INPUT_VALUE_LIMIT = 500;
 type Block = Record<string, unknown>;
 
 /** Machine-written wrappers Claude Code puts inside user turns. None of them is something a person typed. */
-const INJECTED_PREFIXES = ["<system-reminder>", "<command-name>", "<command-message>"];
+const INJECTED_PREFIXES = ["<command-name>", "<command-message>"];
+const REMINDER = /<system-reminder\b[^>]*>[\s\S]*?<\/system-reminder\b[^>]*>/g;
 const COMMAND_OUTPUT_PREFIX = /^<(?:local-command-|bash-std)/;
 const INTERRUPT_PREFIX = "[Request interrupted";
 
@@ -85,15 +86,19 @@ function userEntry(block: Block, record: Block, options: ParseOptions): Entry | 
   if (block.type === "tool_result") return finish("tool_result", toolResultText(block.content));
   if (block.type !== "text" || typeof block.text !== "string") return null;
   if (record.isMeta === true) return null;
-  const text = block.text;
+  // A reminder can share a turn with what the person typed, so drop only the reminder.
+  const text = block.text.replace(REMINDER, "");
   const trimmed = text.trimStart();
-  if (trimmed.startsWith("<system-reminder>")) return null;
   const injected =
     INJECTED_PREFIXES.some((prefix) => trimmed.startsWith(prefix)) ||
     COMMAND_OUTPUT_PREFIX.test(trimmed) ||
     trimmed.startsWith(INTERRUPT_PREFIX);
   const origin = isObject(record.origin) ? record.origin.kind : undefined;
-  const machine = injected || options.subagent || (origin !== undefined && origin !== "human");
+  const machine =
+    injected ||
+    options.subagent ||
+    record.isCompactSummary === true ||
+    (origin !== undefined && origin !== "human");
   return finish(machine ? "text" : "prompt", text);
 }
 

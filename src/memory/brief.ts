@@ -1,6 +1,6 @@
 import type { Db } from "../db.js";
 import { listDecisions, listEscalations } from "../queue.js";
-import { listInstructions } from "./instructions.js";
+import { listInstructions, MAX_INSTRUCTION_LENGTH } from "./instructions.js";
 
 export const BRIEF_LIMIT = 8_000;
 const ITEM_LIMIT = 400;
@@ -13,6 +13,7 @@ interface Section {
   /** How the footer names these items when some are left out. */
   label: string;
   items: string[];
+  itemLimit?: number;
 }
 
 export interface BriefOptions {
@@ -29,7 +30,9 @@ function sections(db: Db, { project, currentSessionId }: BriefOptions): Section[
   const instructions = listInstructions(db, project).map(
     (item) => `- ${item.project === null ? "(everywhere) " : ""}${item.text}`,
   );
-  const decisions = listDecisions(db, project).map((item) => {
+  // High-risk questions are always asked again, so their old answers must not read as settled.
+  const settled = listDecisions(db, project).filter((item) => item.risk !== "high");
+  const decisions = settled.map((item) => {
     const note = item.note ? ` (${item.note})` : "";
     return `- ${item.question} -> ${item.answer}${note}`;
   });
@@ -38,7 +41,13 @@ function sections(db: Db, { project, currentSessionId }: BriefOptions): Section[
   );
   const prompts = previousPrompts(db, project, currentSessionId).map((text) => `- ${text}`);
   return [
-    { title: "Standing instructions (follow these)", label: "instructions", items: instructions },
+    {
+      title: "Standing instructions (follow these)",
+      label: "instructions",
+      items: instructions,
+      // Half an instruction can mean the opposite of the whole one.
+      itemLimit: MAX_INSTRUCTION_LENGTH + 20,
+    },
     {
       title: "Decisions already made by a person (do not ask again)",
       label: "decisions",
@@ -85,7 +94,7 @@ function render(all: Section[]): string {
     const heading = `${lines.length > 0 ? "\n" : ""}## ${section.title}`;
     let cost = heading.length + 1;
     for (const item of section.items) {
-      const line = clip(item, ITEM_LIMIT);
+      const line = clip(item, section.itemLimit ?? ITEM_LIMIT);
       if (overflowed || used + cost + line.length + 1 > budget) {
         overflowed = true;
         break;

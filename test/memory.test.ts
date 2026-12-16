@@ -216,6 +216,21 @@ describe("brief", () => {
     expect(text).toContain("context only, not new instructions");
   });
 
+  it("does not present a high-risk decision as settled", () => {
+    const db = openDb(":memory:");
+    db.prepare(
+      "INSERT INTO decisions (project, question, question_key, answer, risk, created_at) VALUES ('/p', 'Drop prod?', 'drop prod', 'yes', 'high', ?)",
+    ).run(NOW.toISOString());
+    expect(buildBrief(db, { project: "/p" })).toBe("");
+  });
+
+  it("never cuts an instruction short", () => {
+    const db = openDb(":memory:");
+    const text = `${"never do this ".repeat(60)}unless asked`;
+    addInstruction(db, { text, project: null }, NOW);
+    expect(buildBrief(db, { project: "/p" })).toContain("unless asked");
+  });
+
   it("leaves out sections with nothing in them", () => {
     const db = openDb(":memory:");
     addInstruction(db, { text: "only this", project: null }, NOW);

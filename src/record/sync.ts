@@ -110,7 +110,7 @@ async function scanFile(
     try {
       const parsed = parseRecord(line.toString("utf8"), {
         subagent,
-        fallbackId: `@${lineStart}`,
+        fallbackId: `${file.sessionId}@${lineStart}`,
         fallbackAt,
       });
       if (parsed) absorb(scan, parsed);

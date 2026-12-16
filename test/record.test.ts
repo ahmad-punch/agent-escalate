@@ -141,7 +141,33 @@ describe("parseRecord", () => {
   });
 });
 
+describe("mixed and machine-written turns", () => {
+  const fields = { cwd: "/w" };
+
+  it("keeps what a person typed beside a reminder", () => {
+    const line = userText("<system-reminder>\nrules\n</system-reminder>\nship it", fields);
+    expect(parseRecord(line, options)?.messages).toMatchObject([
+      { kind: "prompt", text: "ship it" },
+    ]);
+  });
+
+  it("does not take a compaction summary for a prompt", () => {
+    const line = userText("This session continues...", fields, { isCompactSummary: true });
+    expect(parseRecord(line, options)?.messages).toMatchObject([{ kind: "text" }]);
+  });
+});
+
 describe("syncTranscripts", () => {
+  it("keeps records without a uuid from different sessions apart", async () => {
+    const db = openDb(":memory:");
+    const root = tempDir();
+    const line = userText("hello", { cwd: "/w" }).replace(/"uuid":"[^"]*",/, "");
+    writeTranscript(root, "/w", "s1", [line]);
+    writeTranscript(root, "/w", "s2", [line]);
+    const report = await syncTranscripts(db, findTranscripts(root), { now: NOW });
+    expect(report.messages).toBe(2);
+  });
+
   it("records sessions and messages and reports counts", async () => {
     const root = tempDir();
     const project = tempDir();
