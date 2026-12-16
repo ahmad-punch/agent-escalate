@@ -157,8 +157,11 @@ export async function serveMcp(context: CommandContext): Promise<number> {
   });
   const closed = new Promise<void>((resolve) => {
     server.server.onclose = resolve;
+    // The SDK transport does not notice its client going away, so watch stdin for that.
+    process.stdin.once("end", resolve);
   });
   await server.connect(new StdioServerTransport());
   await closed;
+  await server.close();
   return 0;
 }

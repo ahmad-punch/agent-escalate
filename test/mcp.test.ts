@@ -1,9 +1,14 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { beforeEach, describe, expect, it } from "vitest";
 import { type Db, openDb } from "../src/db.js";
 import { createMcpServer } from "../src/mcp.js";
 import { answerEscalation, getEscalation, listDecisions, requestAction } from "../src/queue.js";
+import { buildCli } from "./build.js";
 
 const now = new Date("2026-12-16T10:00:00.000Z");
 let db: Db;
@@ -173,5 +178,33 @@ describe("agent-escalate MCP server", () => {
       true,
     );
     expect((await call(client, "check_request", { id: "one" })).isError).toBe(true);
+  });
+});
+
+describe("mcp over stdio", () => {
+  it("answers a client and exits cleanly when the client goes away", () => {
+    const messages = [
+      {
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-06-18",
+          capabilities: {},
+          clientInfo: { name: "t", version: "1" },
+        },
+      },
+      { method: "notifications/initialized" },
+      { id: 2, method: "tools/list" },
+    ];
+    const dir = mkdtempSync(join(tmpdir(), "agent-escalate-"));
+    const result = spawnSync(process.execPath, [buildCli(), "mcp"], {
+      cwd: dir,
+      env: { PATH: process.env.PATH, AGENT_ESCALATE_DB: join(dir, "queue.db") },
+      input: messages.map((item) => `${JSON.stringify({ jsonrpc: "2.0", ...item })}\n`).join(""),
+      encoding: "utf8",
+      timeout: 15_000,
+    });
+    expect(result.stdout).toContain("ask_human");
+    expect(result).toMatchObject({ status: 0, stderr: "" });
   });
 });
