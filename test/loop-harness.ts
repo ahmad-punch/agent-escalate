@@ -55,7 +55,8 @@ export function loopHarness() {
   };
 
   const context = (more: Parameters<typeof testContext>[0] = {}) =>
-    testContext({ db: () => db, cwd: project, env, ...more });
+    // The real clock: the spawned hook reads it too, and approvals expire after 24 hours.
+    testContext({ db: () => db, cwd: project, env, now: () => new Date(), ...more });
 
   /** The person at the keyboard, answering through the real command. */
   const answer = async (id: number, text: string, note?: string) => {
